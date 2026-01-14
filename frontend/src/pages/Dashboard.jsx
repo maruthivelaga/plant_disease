@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import DashboardCard from '../components/dashboard/DashboardCard';
-import { getHistory } from '../services/disease';
-import { getCurrentWeather } from '../services/weather';
+import axios from 'axios';
 import TreeBackground from '../components/animations/TreeBackground';
 import { formatDate } from '../utils/helpers';
 
 const Dashboard = ({ user }) => {
   const [stats, setStats] = useState({
     totalScans: 0,
+    healthyPlants: 0,
+    diseased: 0,
     recentScans: 0,
     weatherRisk: 'Loading...'
   });
@@ -22,30 +23,19 @@ const Dashboard = ({ user }) => {
     try {
       setIsLoading(true);
 
-      // Load recent disease scans
-      const historyResponse = await getHistory({ limit: 10 });
-      const recentScansThisWeek = historyResponse.detections.filter(scan => {
-        const scanDate = new Date(scan.createdAt);
-        const weekAgo = new Date();
-        weekAgo.setDate(weekAgo.getDate() - 7);
-        return scanDate > weekAgo;
-      });
+      // Load dashboard stats from backend
+      const [statsResponse, weatherResponse] = await Promise.all([
+        axios.get('/api/disease/dashboard-stats'),
+        axios.get('/api/weather/risk').catch(() => ({ data: { data: { riskLevel: 'Moderate' } } }))
+      ]);
 
-      // Load weather data
-      try {
-        const weatherResponse = await getCurrentWeather();
-        setStats({
-          totalScans: historyResponse.totalRecords || 0,
-          recentScans: recentScansThisWeek.length,
-          weatherRisk: weatherResponse.diseaseRisk?.level || 'Moderate'
-        });
-      } catch (weatherError) {
-        setStats(prev => ({
-          ...prev,
-          totalScans: historyResponse.totalRecords || 0,
-          recentScans: recentScansThisWeek.length
-        }));
-      }
+      setStats({
+        totalScans: statsResponse.data.totalScans || 0,
+        healthyPlants: statsResponse.data.healthyPlants || 0,
+        diseased: statsResponse.data.diseased || 0,
+        recentScans: statsResponse.data.recentScans || 0,
+        weatherRisk: weatherResponse.data.data?.riskLevel || 'Moderate'
+      });
 
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -132,22 +122,27 @@ const Dashboard = ({ user }) => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12"
+            className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12"
           >
             <div className="glass-effect rounded-xl p-6 text-center">
               <div className="text-3xl mb-2">📈</div>
               <div className="text-2xl font-bold text-emerald-600">{stats.totalScans}</div>
-              <div className="text-sm text-emerald-700">Total Plant Scans</div>
+              <div className="text-sm text-emerald-700">Total Scans</div>
+            </div>
+            <div className="glass-effect rounded-xl p-6 text-center">
+              <div className="text-3xl mb-2">🌱</div>
+              <div className="text-2xl font-bold text-green-600">{stats.healthyPlants}</div>
+              <div className="text-sm text-emerald-700">Healthy Plants</div>
+            </div>
+            <div className="glass-effect rounded-xl p-6 text-center">
+              <div className="text-3xl mb-2">🦠</div>
+              <div className="text-2xl font-bold text-red-600">{stats.diseased}</div>
+              <div className="text-sm text-emerald-700">Diseased Plants</div>
             </div>
             <div className="glass-effect rounded-xl p-6 text-center">
               <div className="text-3xl mb-2">⚡</div>
               <div className="text-2xl font-bold text-amber-600">{stats.recentScans}</div>
-              <div className="text-sm text-emerald-700">Scans This Week</div>
-            </div>
-            <div className="glass-effect rounded-xl p-6 text-center">
-              <div className="text-3xl mb-2">🌡️</div>
-              <div className="text-2xl font-bold text-purple-600">{stats.weatherRisk}</div>
-              <div className="text-sm text-emerald-700">Disease Risk Level</div>
+              <div className="text-sm text-emerald-700">This Week</div>
             </div>
           </motion.div>
         )}

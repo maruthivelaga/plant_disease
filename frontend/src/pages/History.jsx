@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getHistory } from '../services/disease';
+import axios from 'axios';
 import { formatDate, formatConfidence, getSeverityBadgeClass, getStatusBadgeClass, getImageUrl } from '../utils/helpers';
 import { PLANT_TYPES } from '../utils/constants';
 import { usePagination } from '../hooks/useApi';
@@ -39,9 +39,14 @@ const History = ({ user }) => {
         queryFilters.startDate = startDate.toISOString();
       }
 
-      const response = await getHistory(queryFilters);
-      setDetections(response.detections);
-      pagination.setPaginationData(response.pagination);
+      const params = new URLSearchParams();
+      Object.keys(queryFilters).forEach(key => {
+        if (queryFilters[key]) params.append(key, queryFilters[key]);
+      });
+
+      const response = await axios.get(`/api/disease/history?${params.toString()}`);
+      setDetections(response.data.detections || []);
+      pagination.setPaginationData(response.data.pagination);
     } catch (error) {
       console.error('Error loading history:', error);
       setDetections([]);
