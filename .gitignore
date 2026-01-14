@@ -94,3 +94,21 @@ Thumbs.db
 
 # Docker
 docker-compose.override.yml
+# Python
+venv/
+backend/venv/
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+
+# ML / Large files
+*.h5
+*.pt
+*.pth
+*.onnx
+
+# OS
+.DS_Store
+Thumbs.db
